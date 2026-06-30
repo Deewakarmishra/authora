@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Authora — Inbox{% endblock %}
+{% block content %}
+<h1>Prior-auth inbox</h1>
+<table class="grid">
+  <thead>
+    <tr><th>received</th><th>patient</th><th>specialty</th><th>CPT</th><th>payer</th><th>criteria</th><th>band</th><th>status</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.req.received_at.strftime("%b %d %H:%M") }}</td>
+      <td>{{ r.patient.ref if r.patient else "—" }}</td>
+      <td>{{ r.scope.get('specialty','—') }}</td>
+      <td>{{ r.req.requested_cpt }}</td>
+      <td>{{ r.patient.payer if r.patient else "—" }}</td>
+      <td><span class="pill {{ 'ok' if r.req.complete else 'warn' }}">{{ r.scope.get('criteria',[]) | selectattr('status','equalto','met') | list | length }}/{{ r.scope.get('criteria',[]) | length }}</span></td>
+      <td><span class="pill {{ 'ok' if r.req.predicted_band=='high' else ('warn' if r.req.predicted_band=='medium' else '') }}">{{ r.req.predicted_band }}</span></td>
+      <td>{% set s = r.req.status %}<span class="pill {{ 'ok' if s in ['ready','attested'] else ('warn' if s in ['staff','appeal'] else '') }}">{{ s }}</span></td>
+      <td><a href="/requests/{{ r.req.id }}">open →</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

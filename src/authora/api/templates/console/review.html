@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Authora — Staff queue{% endblock %}
+{% block content %}
+<h1>Staff queue <span class="muted">/ missing evidence, low-confidence &amp; denials</span></h1>
+{% if not rows %}
+  <div class="card"><p>Nothing in the queue.</p></div>
+{% else %}
+<table class="grid">
+  <thead><tr><th>request</th><th>CPT</th><th>kind</th><th>reason</th><th></th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.req.spec_key if r.req else '—' }}</td>
+      <td>{{ r.req.requested_cpt if r.req else '' }}</td>
+      <td><span class="pill {{ 'danger' if r.task.kind=='denial' else 'warn' }}">{{ r.task.kind }}</span></td>
+      <td>{{ r.task.reason }}</td>
+      <td><a href="/requests/{{ r.req.id }}">open →</a></td>
+      <td><form method="post" action="/review/{{ r.task.id }}/approve"><button type="submit">Mark ready</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

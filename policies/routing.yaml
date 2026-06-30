@@ -1,0 +1,35 @@
+# Authora routing policy — first match wins; an empty `when` is the default.
+# Mirrors agent/runner.py DEFAULT_RULES. The engine matches each rule's `when`
+# block against the flat fact dict from AuthScope.routing_facts():
+#   action, band, complete, has_denial, overturn_likely, confidence
+# Operators: exact match, plus `<key>_below` / `<key>_above` for numerics.
+#
+# route: auto  → agent completed its work (packet ready for clinician attestation,
+#                or evidence-cited appeal drafted)
+# route: hitl  → a human must act first (gather missing evidence, low-confidence
+#                chart, or decide whether to appeal a weak-grounds denial)
+rules:
+  - id: denial-overturnable
+    when: { has_denial: true, overturn_likely: true }
+    route: auto
+    reason: "payer denial with charted grounds — draft evidence-cited appeal"
+  - id: denial-weak
+    when: { has_denial: true }
+    route: hitl
+    reason: "payer denial, weak overturn odds — staff decides"
+  - id: low-confidence
+    when: { confidence_below: 0.6 }
+    route: hitl
+    reason: "low confidence (sparse chart) — staff review"
+  - id: incomplete-packet
+    when: { complete: false }
+    route: hitl
+    reason: "missing required evidence — staff task"
+  - id: ready-to-attest
+    when: { complete: true }
+    route: auto
+    reason: "all criteria met + cited — queue for clinician attestation"
+  - id: default-review
+    when: {}
+    route: hitl
+    reason: "needs human review"

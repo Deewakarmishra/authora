@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Authora — Eval{% endblock %}
+{% block content %}
+<h1>Eval <span class="muted">/ backtest vs ground truth</span></h1>
+{% if not run %}
+  <div class="card"><p>No eval run yet. Run <code>authora eval</code>.</p></div>
+{% else %}
+<div class="kpis">
+  {% for k, v in run.metrics.items() %}
+    <div class="kpi"><div class="kpi-v">{{ v }}</div><div class="kpi-l">{{ k }}</div></div>
+  {% endfor %}
+</div>
+<table class="grid">
+  <thead><tr><th>request</th><th>route</th><th>action</th><th>band</th><th>criteria</th><th>appeal</th></tr></thead>
+  <tbody>
+  {% for c in cases %}
+    <tr>
+      <td>{{ c.case_ref }}</td>
+      <td>{{ "✓" if c.predictions.pred_route == c.ground_truth.gt_route else "✗" }} {{ c.predictions.pred_route }}</td>
+      <td>{{ "✓" if c.predictions.pred_action == c.ground_truth.gt_action else "✗" }} {{ c.predictions.pred_action }}</td>
+      <td>{{ "✓" if c.predictions.pred_band == c.ground_truth.gt_band else "✗" }} {{ c.predictions.pred_band }}</td>
+      <td>{{ "✓" if c.scores.criteria_ok else "✗" }}</td>
+      <td>{{ "✓" if c.scores.appeal_correct else "·" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

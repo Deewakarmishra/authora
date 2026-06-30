@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Authora — Auth Card{% endblock %}
+{% block content %}
+<h1>Auth Card <span class="muted">· {{ req.spec_key or req.id }}</span></h1>
+
+<div class="card">
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-v">{{ req.requested_cpt }}</div><div class="kpi-l">{{ scope.get('specialty','') }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ patient.payer if patient else '' }}</div><div class="kpi-l">{{ scope.get('policy_ref','') }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ scope.get('predicted_band','') }}</div><div class="kpi-l">approval band · p={{ scope.get('predicted_prob','') }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ "%.2f"|format(req.confidence) }}</div><div class="kpi-l">confidence</div></div>
+    <div class="kpi"><div class="kpi-v">{{ '✓' if req.complete else '—' }}</div><div class="kpi-l">{{ scope.get('decision_action','') }}</div></div>
+    <div class="kpi"><div class="kpi-v">{{ patient.redaction_count if patient else 0 }}</div><div class="kpi-l">PHI redactions</div></div>
+  </div>
+  <p class="muted">{{ scope.get('cover_note','') }}</p>
+</div>
+
+<h2>Criteria <span class="muted">/ every <i>met</i> bound to a citation</span></h2>
+<table class="grid">
+  <thead><tr><th>#</th><th>criterion</th><th>type</th><th>status</th><th>citation</th></tr></thead>
+  <tbody>
+  {% for c in criteria %}
+    {% set sc_c = (scope.get('criteria',[]) | selectattr('idx','equalto',c.idx) | first) %}
+    <tr>
+      <td>{{ c.idx }}</td>
+      <td>{{ c.text }}</td>
+      <td>{{ c.ctype }}{% if c.group %} · {{ c.group }}{% endif %}</td>
+      <td><span class="pill {{ 'ok' if c.status=='met' else ('danger' if c.status=='unknown' else 'warn') }}">{{ c.status }}</span></td>
+      <td class="mono">
+        {% if sc_c and sc_c.evidence %}
+          {% for e in sc_c.evidence %}<div><b>{{ e.locator }}</b>: “{{ e.quote }}”</div>{% endfor %}
+        {% else %}<span class="muted">{{ c.rationale }}</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if scope.get('missing_items') %}
+<h2>Missing items</h2>
+<ul>{% for m in scope.get('missing_items') %}<li>{{ m }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if appeal %}
+<h2>Drafted appeal <span class="muted">/ pending clinician attestation</span></h2>
+<div class="card"><pre class="mono">{{ appeal.narrative_md }}</pre></div>
+{% endif %}
+
+<p><a href="/inbox">← back to inbox</a></p>
+{% endblock %}

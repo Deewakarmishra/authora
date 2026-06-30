@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Authora — Dashboard{% endblock %}
+{% block content %}
+{% if not tenant %}
+  <div class="card"><h2>No data yet</h2><p>Run <code>authora demo</code> to seed a synthetic clinic and assemble prior-auth packets.</p></div>
+{% else %}
+<h1>Dashboard <span class="muted">· {{ tenant.name }}</span></h1>
+<div class="kpis">
+  <div class="kpi"><div class="kpi-v">{{ total }}</div><div class="kpi-l">requests</div></div>
+  <div class="kpi"><div class="kpi-v">{{ complete_rate }}%</div><div class="kpi-l">packets complete</div></div>
+  <div class="kpi"><div class="kpi-v">{{ ready }}</div><div class="kpi-l">ready to attest</div></div>
+  <div class="kpi"><div class="kpi-v">{{ appeal }}</div><div class="kpi-l">appeals drafted</div></div>
+  <div class="kpi"><div class="kpi-v">{{ staff }}</div><div class="kpi-l">staff queue</div></div>
+  <div class="kpi"><div class="kpi-v">{{ redactions }}</div><div class="kpi-l">PHI redactions</div></div>
+</div>
+<p class="muted">Authora retrieves the governing payer policy, decomposes it into checkable criteria,
+finds and <b>cites</b> the chart evidence for each one (a criterion can be marked <i>met</i> only with a
+bound citation), predicts the approval band, and assembles the submission packet. It never asserts medical
+necessity — a clinician attests. Denials with charted grounds become evidence-cited
+<a href="/inbox">appeals</a>; missing evidence and sparse charts route to the <a href="/review">staff queue</a>.</p>
+<p class="muted">🔒 {{ safe_harbor }}</p>
+{% endif %}
+{% endblock %}
