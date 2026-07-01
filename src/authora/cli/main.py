@@ -116,6 +116,8 @@ def eval() -> None:  # noqa: A001 - command name
     table.add_column("metric")
     table.add_column("value", justify="right")
     for k, v in metrics.items():
+        if isinstance(v, (list, dict)):
+            continue  # the reliability curve is rendered separately below
         table.add_row(k, f"{v}")
     console.print(table)
 
@@ -123,6 +125,36 @@ def eval() -> None:  # noqa: A001 - command name
         console.print(f"[red]GUARDRAIL VIOLATION — uncited 'met' criteria: {metrics['uncited_met']}[/red]")
     else:
         console.print("[green]citation guardrail clean — every 'met' criterion is cited[/green]")
+
+    if metrics["overconfident_wrong"]:
+        console.print(
+            f"[red]CALIBRATION VIOLATION — overconfident-wrong predictions: {metrics['overconfident_wrong']}[/red]"
+        )
+    else:
+        console.print(
+            "[green]never overconfidently wrong — no ≥0.8 approval prediction was denied " "(nor ≤0.2 approved)[/green]"
+        )
+    console.print(
+        f"[bold]Calibration:[/bold] Brier {metrics['calibration_brier']:.3f}, "
+        f"ECE {metrics['calibration_ece']:.3f} "
+        f"[dim](Brier is bounded below by outcome variance; ECE is the calibration signal)[/dim]"
+    )
+
+    reliability = metrics.get("calibration_reliability", [])
+    if reliability:
+        rel = Table(title="reliability curve (predicted approval prob vs realized rate)")
+        rel.add_column("prob bin")
+        rel.add_column("n", justify="right")
+        rel.add_column("mean predicted", justify="right")
+        rel.add_column("actual approved", justify="right")
+        for b in reliability:
+            rel.add_row(
+                f"{b['bin_lo']:.1f}–{b['bin_hi']:.1f}",
+                str(b["n"]),
+                f"{b['mean_pred']:.2f}",
+                f"{b['mean_actual']:.2f}",
+            )
+        console.print(rel)
 
     crit_miss = [r["key"] for r in records if r["crit_ok"] != r["crit_total"]]
     route_miss = [r["key"] for r in records if r["pred_route"] != r["gt_route"]]
@@ -149,6 +181,18 @@ def worker() -> None:
     console.print(
         "[yellow]worker mode: production async path. The demo assembles packets inline via `authora demo`.[/yellow]"
     )
+
+
+@app.command()
+def mcp() -> None:
+    """Expose the prior-auth engine over the Model Context Protocol (requires the [mcp] extra)."""
+    try:
+        from authora.mcp_server import mcp as server
+    except ModuleNotFoundError:
+        console.print(r"[red]MCP support is not installed.[/red] Install it with: pip install -e '.\[mcp]'")
+        raise typer.Exit(code=1) from None
+    console.print("[green]starting Authora MCP server[/green] (stdio) — tools: list_requests, get_request, …")
+    server.run()
 
 
 if __name__ == "__main__":

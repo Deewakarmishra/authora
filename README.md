@@ -45,20 +45,28 @@ correctly and hands the judgment to a human:
 - **The citation guardrail.** A criterion reaches `met` *only* with a bound
   citation; the `reflect` step deletes any `met` that lost its evidence; the eval
   harness counts uncited-met and **it must be 0**.
-- **Calibrated prediction.** Required-criteria coverage maps to an approval band
-  (high / medium / low) and a probability the console and routing use.
+- **Calibrated prediction — two distinct probabilities.** Required-criteria
+  coverage maps to an approval **band** (the chart-coverage bucket the console
+  shows), while a separate **payer-approval probability** — a per-payer approval
+  prior scaled by coverage — estimates whether the payer will actually approve.
+  Keeping them apart is what makes calibration honest: the eval scores the
+  probability against realized payer decisions and gates **overconfident-wrong**
+  (a ≥0.8 approval prediction that was denied) at 0.
 - **Packet + missing items.** The agent lists exactly what goes in the submission
   and exactly what is still outstanding.
 - **Clinician attestation gate.** The agent assembles and predicts; it never
   asserts medical necessity. A complete packet is queued for a one-click clinician
   attestation — a non-skippable HITL step.
 - **Denial → appeal.** When a payer denies a criterion the chart supports, the
-  agent drafts an evidence-cited appeal targeting that exact criterion.
+  agent scores an **overturn probability** and — above a tunable threshold — drafts
+  an evidence-cited appeal targeting that exact criterion. A weak-grounds denial
+  routes to staff instead.
 - **Safe Harbor de-identification.** Every clinical record is scrubbed of the 18
   HIPAA identifier classes on ingest; the redaction count is a visible signal.
 - **Immutable audit + eval harness.** SHA-256 hash-chained audit; `authora eval`
   reports criterion accuracy, citation precision, route/action/band accuracy,
-  packet completeness, appeal yield, and a calibration Brier score.
+  packet completeness, appeal yield, and a **calibration reliability curve**
+  (predicted vs realized approval per probability bin) with ECE + Brier.
 - **Mock-first.** EHR, payer, and notification connectors and the LLM default to
   deterministic mocks, so the whole thing runs end-to-end with **zero API keys.**
 
@@ -107,6 +115,8 @@ src/authora/
   contracts/      AuthScope + CriterionEval, Citation, AppealDraft
   providers/      policy selection (mock-first; LLM behind USE_LLM)
   criteria.py     approval prediction, packet assembly, appeal drafting (pure)
+  scoring.py      payer-approval probability, band, overturn probability (pure)
+  mcp_server.py   optional Model Context Protocol server (read-only prior-auth tools)
   retrieval/      deterministic embeddings + kind-scoped evidence retriever
   agent/          steps (retrieve_policy · decompose · judge · reflect · predict ·
                   assemble · decide), loop (build_auth_scope), runner (route + act
@@ -117,7 +127,7 @@ src/authora/
   eval/           metrics + backtest harness
   api/            FastAPI console (dashboard, inbox, the Auth Card, staff queue,
                   eval, sources, audit) + Jinja2 + HTMX
-  cli/            Typer CLI: version, db-init, demo, eval, serve, worker
+  cli/            Typer CLI: version, db-init, demo, eval, serve, worker, mcp
 
 policies/         routing.yaml (mirrors DEFAULT_RULES; per-tenant override)
 tests/            unit (de-id, policy, scope/judge, retriever) + integration
@@ -161,12 +171,14 @@ make demo
 
 This rebuilds a clean schema, seeds *Northstar Medical Group* with three payer
 policies (Aetna MRI lumbar `72148`, UnitedHealthcare stress echo `93351`, Cigna
-colonoscopy `45378`) and 9 prior-auth requests across them — including planted
+colonoscopy `45378`) and 10 prior-auth requests across them — including planted
 edge cases: complete packets ready to attest, packets missing a required
-criterion, a sparse low-confidence chart, and two payer denials whose criteria the
-chart actually supports — then assembles each packet end-to-end and prints the
-result table (specialty, CPT, payer, criteria met, band, confidence, action,
-route). Each clinical record is Safe Harbor de-identified on the way in.
+criterion, a sparse low-confidence chart, two payer denials whose criteria the
+chart actually supports (overturnable → appeal), and a weak-grounds denial the
+chart does *not* support (routes to staff) — then assembles each packet end-to-end
+and prints the result table (specialty, CPT, payer, criteria met, band,
+confidence, action, route). Each clinical record is Safe Harbor de-identified on
+the way in.
 Re-running is reproducible by default; pass `--keep` to preserve existing data.
 
 ### 3) Backtest the agent
@@ -177,8 +189,10 @@ make eval
 
 Backtests over the labeled synthetic corpus and prints the metrics (criterion
 accuracy, citation precision, uncited-met, route / action / band accuracy, packet
-completeness, appeal yield, calibration Brier), then loudly flags any citation
-guardrail violation or routing miss.
+completeness, appeal yield) plus the **calibration reliability curve** (predicted
+approval probability vs realized approval rate per bin) with ECE and Brier, then
+loudly flags any citation-guardrail violation, **overconfident-wrong** prediction,
+or routing miss.
 
 ### 4) Explore the operator console
 
@@ -209,6 +223,7 @@ authora demo --keep            # seed/assemble without resetting the schema
 authora eval                   # backtest over labeled synthetic requests
 authora serve                  # run the FastAPI operator console
 authora worker                 # RQ worker (production async path)
+authora mcp                    # Model Context Protocol server (needs the [mcp] extra)
 ```
 
 ## Routing policy
@@ -277,13 +292,16 @@ make test                      # unit + integration
 
 Unit tests cover the Safe Harbor de-identifier (PHI redaction + age aggregation),
 the generic policy engine, the `AuthScope` contract (one-of group accounting,
-prediction bands, the reflect guardrail, packet assembly), and the kind-scoped
-evidence retriever. Integration tests spin up a throwaway `authora_test` Postgres
-database, reset to a clean schema each run, seed the synthetic corpus, assert the
-pipeline spans ready / staff / appeal outcomes, and hold the eval bar
-(**criterion accuracy, citation precision, and zero uncited-met**, plus route /
-action / band accuracy and appeal yield at target). They skip automatically if
-Postgres is unreachable.
+prediction bands, the reflect guardrail, packet assembly), the kind-scoped,
+whole-word evidence retriever, and the scoring + calibration math (payer-approval
+probability, band thresholds, overturn ranking, reliability/ECE, the
+overconfident-wrong flag). The optional MCP-server test skips cleanly when the
+`[mcp]` extra is absent. Integration tests spin up a throwaway `authora_test`
+Postgres database, reset to a clean schema each run, seed the synthetic corpus,
+assert the pipeline spans ready / staff / appeal outcomes, and hold the eval bar
+(**criterion accuracy, citation precision, zero uncited-met, and zero
+overconfident-wrong**, plus route / action / band accuracy and appeal yield at
+target). They skip automatically if Postgres is unreachable.
 
 ## Design notes
 
@@ -292,6 +310,16 @@ Postgres is unreachable.
   the `auth_criterion_evidence` join persists the proof; the eval harness gates
   uncited-met at 0. The agent cannot "decide" a criterion is met without showing
   the chart line that says so.
+- **Coverage and approval are two different probabilities.** Chart *coverage*
+  (does the documentation satisfy the policy) is not payer *approval* (will the
+  payer say yes). The band is the former; the calibrated probability is the latter
+  — a per-payer approval prior scaled by coverage — so the eval scores it against
+  realized payer decisions. The gate is **overconfident-wrong = 0**: the agent is
+  never ≥0.8 sure of an approval a payer denied. ECE is reported as the calibration
+  signal; Brier is reported as context (it is bounded below by outcome variance, so
+  near p≈0.5 even a perfectly calibrated model scores ~0.25). Conflating the two
+  was the old design's flaw — it scored a coverage number against payer outcomes
+  and produced a Brier worse than a coin flip.
 - **The agent never asserts medical necessity.** It assembles, cites, and
   predicts; a clinician attests behind a non-skippable gate. That boundary is the
   difference between a useful tool and a liability.

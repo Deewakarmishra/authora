@@ -64,8 +64,12 @@ class AuthScope(BaseModel):
     predicted_band: ApprovalBand = ApprovalBand.LOW
     predicted_prob: float = 0.0
     confidence: float = 0.0
+    policy_confidence: float = 0.0
+    judged_fraction: float = 0.0
+    payer_prior: float = 0.0
     payer_decision: PayerDecision = PayerDecision.NONE
     overturn_likely: bool = False
+    overturn_prob: float = 0.0
     appeal: AppealDraft | None = None
     decision_action: DecisionAction = DecisionAction.STAFF
     cover_note: str = ""
@@ -104,4 +108,6 @@ class AuthScope(BaseModel):
             "has_denial": self.payer_decision == PayerDecision.DENIED,
             "overturn_likely": self.overturn_likely,
             "confidence": self.confidence,
+            "policy_confidence": self.policy_confidence,
+            "judged_fraction": self.judged_fraction,
         }

@@ -9,24 +9,27 @@ writes an evidence-cited rebuttal of a specific denied criterion.
 from __future__ import annotations
 
 from authora.contracts.auth_scope import AppealDraft, AuthScope, Citation, CriterionEval
-from authora.models.enums import ApprovalBand, CriterionStatus
+from authora.models.enums import CriterionStatus
+from authora.scoring import DEFAULT_APPROVAL_PRIOR, ApprovalBand, approval_probability, predict_band
 
 
-def predict_approval(scope: AuthScope) -> tuple[ApprovalBand, float]:
-    """Map required-criteria coverage to an approval band + probability.
+def predict_approval(
+    scope: AuthScope,
+    *,
+    payer_prior: float = DEFAULT_APPROVAL_PRIOR,
+    band_high_coverage: float = 0.999,
+) -> tuple[ApprovalBand, float]:
+    """Map required-criteria coverage to an approval band + a payer-approval probability.
 
-    Probability is anchored at the policy's covered fraction; the band is the
-    business-facing bucket the console and routing use.
+    The band is the chart-coverage bucket the console and routing use; the
+    probability is the *payer-approval* estimate (coverage scaled by the payer's own
+    prior) that calibration scores against realized payer decisions — two distinct
+    quantities, no longer conflated.
     """
 
     coverage = scope.completeness
-    prob = round(0.10 + 0.85 * coverage, 2)
-    if coverage >= 0.999:
-        band = ApprovalBand.HIGH
-    elif coverage >= 0.5:
-        band = ApprovalBand.MEDIUM
-    else:
-        band = ApprovalBand.LOW
+    band = predict_band(coverage, band_high_coverage)
+    prob = approval_probability(coverage, payer_prior)
     return band, prob
 
 
@@ -46,8 +49,9 @@ def assemble_packet(scope: AuthScope) -> tuple[list[str], list[str]]:
     missing: list[str] = []
     for c in scope.criteria:
         if c.is_met and c.evidence:
-            cite = c.evidence[0]
-            packet.append(f"{c.text} — cited: {cite.locator}")
+            # Cite every bound record, not just the first — the packet under-cited before.
+            cites = ", ".join(cite.locator for cite in c.evidence)
+            packet.append(f"{c.text} — cited: {cites}")
         elif c.status == CriterionStatus.UNMET:
             missing.append(f"{c.text} (no qualifying record found)")
         elif c.status == CriterionStatus.UNKNOWN:

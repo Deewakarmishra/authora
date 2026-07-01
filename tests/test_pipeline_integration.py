@@ -39,7 +39,7 @@ def test_eval_metrics_meet_bar(seeded_session):
     settings = get_settings()
     metrics, records = run_eval(s, settings.demo_brand_slug)
 
-    assert metrics["total_requests"] == 9
+    assert metrics["total_requests"] == 10
     # Zero-tolerance correctness + guardrail gates.
     assert metrics["criteria_accuracy"] == 1.0
     assert metrics["citation_precision"] == 1.0
@@ -48,5 +48,10 @@ def test_eval_metrics_meet_bar(seeded_session):
     assert metrics["action_accuracy"] == 1.0
     assert metrics["band_accuracy"] == 1.0
     assert metrics["appeal_yield"] == 1.0
-    # Reported (not gated) but should be healthy on the synthetic corpus.
-    assert metrics["packet_completeness"] >= 0.6
+    # Calibration gate: never overconfidently wrong (≥0.8 predicted, then denied).
+    assert metrics["overconfident_wrong"] == 0
+    # Calibration is reported and honest; Brier improved over the old misapplied 0.36.
+    assert metrics["calibration_brier"] < 0.30
+    assert metrics["calibration_reliability"]
+    # Packet completeness over *new submissions only* (decided/appeal cases excluded).
+    assert metrics["packet_completeness"] >= 0.5

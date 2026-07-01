@@ -9,8 +9,8 @@ in the key suffix:
   - ``<key>_above``      ``facts[key] > value``
 
 An empty ``when`` always matches — use it for the default rule, listed last.
-For Authora the facts are: action, severity, trade, safety_flag, after_hours,
-tech_available, confidence.
+For Authora the facts are: action, band, complete, has_denial, overturn_likely,
+confidence, policy_confidence, judged_fraction.
 """
 
 from __future__ import annotations

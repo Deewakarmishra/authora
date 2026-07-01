@@ -7,9 +7,36 @@
 {% else %}
 <div class="kpis">
   {% for k, v in run.metrics.items() %}
-    <div class="kpi"><div class="kpi-v">{{ v }}</div><div class="kpi-l">{{ k }}</div></div>
+    {% if k != 'calibration_reliability' %}
+      <div class="kpi"><div class="kpi-v">{{ v }}</div><div class="kpi-l">{{ k }}</div></div>
+    {% endif %}
   {% endfor %}
 </div>
+
+{% set reliability = run.metrics.get('calibration_reliability', []) %}
+{% if reliability %}
+<h2>Calibration reliability curve <span class="muted">/ predicted approval prob vs realized rate</span></h2>
+<p class="muted">The approval probability is a payer-approval estimate (a per-payer prior scaled by
+chart coverage), scored against realized payer decisions. <b>overconfident_wrong</b> is the gate —
+the model is never ≥0.8 sure of an approval a payer denied. Brier is bounded below by outcome
+variance, so ECE is the true calibration signal.</p>
+<table class="grid">
+  <thead><tr><th>prob bin</th><th>n</th><th>mean predicted</th><th>actual approved</th><th>gap</th></tr></thead>
+  <tbody>
+  {% for b in reliability %}
+    <tr>
+      <td class="mono">{{ "%.1f"|format(b.bin_lo) }}–{{ "%.1f"|format(b.bin_hi) }}</td>
+      <td class="mono">{{ b.n }}</td>
+      <td class="mono">{{ "%.2f"|format(b.mean_pred) }}</td>
+      <td class="mono">{{ "%.2f"|format(b.mean_actual) }}</td>
+      <td class="mono">{{ "%.2f"|format(b.gap) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Per-request</h2>
 <table class="grid">
   <thead><tr><th>request</th><th>route</th><th>action</th><th>band</th><th>criteria</th><th>appeal</th></tr></thead>
   <tbody>

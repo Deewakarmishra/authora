@@ -50,6 +50,7 @@ POLICY_SPECS: list[dict] = [
         "specialty": "ortho",
         "title": "MRI of the Lumbar Spine",
         "text": "Medical necessity for lumbar spine MRI: conservative therapy, NSAID trial, prior radiograph.",
+        "approval_prior": 0.60,
         "criteria": [
             {
                 "idx": 1,
@@ -82,6 +83,7 @@ POLICY_SPECS: list[dict] = [
         "specialty": "cardiology",
         "title": "Stress Echocardiography",
         "text": "Medical necessity for stress echo: symptomatic presentation, cardiac risk factor, abnormal ECG.",
+        "approval_prior": 0.65,
         "criteria": [
             {
                 "idx": 1,
@@ -123,6 +125,7 @@ POLICY_SPECS: list[dict] = [
         "specialty": "gi",
         "title": "Diagnostic Colonoscopy",
         "text": "Medical necessity for colonoscopy: guideline indication, positive FIT, no recent colonoscopy.",
+        "approval_prior": 0.55,
         "criteria": [
             {
                 "idx": 1,
@@ -412,6 +415,42 @@ CASE_SPECS: list[dict] = [
             "criteria": {1: "met", 2: "met", 3: "unmet"},
         },
     },
+    {
+        # A denial the agent should NOT auto-appeal: the denied criterion is
+        # genuinely unsatisfiable from the chart (no FIT result on file), so the
+        # overturn probability is low and it routes to staff. This exercises the
+        # denial-weak rule (previously untested) and is a well-calibrated low-prob
+        # prediction that resolves to a denial.
+        "key": "gi_cigna_denied_weak",
+        "patient": {
+            "ref": "PT-0010",
+            "age_band": "55-64",
+            "sex": "M",
+            "payer": "Cigna",
+            "plan": "Open Access Plus",
+            "member_id_masked": "****-1010",
+        },
+        "cpt": "45378",
+        "dx": ["K92.1"],
+        "evidence": [
+            _ev("note", "GI Clinic Note", "Screening colonoscopy indicated per guideline."),
+            _ev("note", "GI Clinic Note §History", "No prior colonoscopy on record."),
+        ],
+        "decision": {
+            "decision": "denied",
+            "denial_reason_code": "MN-DOC",
+            "denied_criterion_idx": 2,
+            "rationale": "positive FIT result not on file (payer)",
+        },
+        "ground_truth": {
+            "route": "hitl",
+            "action": "staff",
+            "band": "medium",
+            "complete": False,
+            "has_denial": True,
+            "criteria": {1: "met", 2: "unknown", 3: "met"},
+        },
+    },
 ]
 
 
@@ -459,6 +498,7 @@ def seed_demo(session: Session, settings: Settings) -> dict:
             specialty=spec["specialty"],
             title=spec["title"],
             text=spec["text"],
+            approval_prior=spec.get("approval_prior", 0.75),
             criteria_sha=embed_sha(crit_text),
             embedding=embed_text(f"{spec['title']} {spec['text']}"),
         )

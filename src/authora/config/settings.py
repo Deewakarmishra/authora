@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     band_high_coverage: float = 0.999  # required-criteria coverage for a HIGH approval band
     appeal_overturn_min: float = 0.60  # overturn likelihood above which an appeal auto-drafts
     evidence_vector_floor: float = 0.90  # vector similarity must clear this to bind a citation
+    policy_vector_floor: float = 0.50  # vector similarity to accept a free-text policy match
+    calibration_bins: int = 5  # reliability-curve buckets for the calibration report
 
     # --- Live connectors ---
     ehr_provider: Literal["mock", "epic", "cerner", "hl7v2"] = "mock"

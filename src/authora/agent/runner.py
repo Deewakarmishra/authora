@@ -195,6 +195,8 @@ def resolve_request(session: Session, request_id: uuid.UUID) -> ResolveResult:
             "complete": scope.complete,
             "required": f"{scope.required_met}/{scope.required_total}",
             "band": scope.predicted_band.value,
+            "approval_prob": scope.predicted_prob,
+            "overturn_prob": scope.overturn_prob,
             "action": scope.decision_action.value,
             "route": decision.route,
             "rule": decision.matched_rule_id,

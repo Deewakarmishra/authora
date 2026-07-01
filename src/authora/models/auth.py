@@ -83,6 +83,9 @@ class PayerPolicy(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     specialty: Mapped[str] = mapped_column(String(24), nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     text: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    approval_prior: Mapped[float] = mapped_column(
+        Float, default=0.75, nullable=False
+    )  # payer's approval rate on complete charts (feeds the calibrated probability)
     criteria_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)  # content hash of the criteria set
     embedding: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
 

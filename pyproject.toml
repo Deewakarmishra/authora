@@ -77,6 +77,10 @@ llm = [
     "anthropic>=0.39.0",
     "sentence-transformers>=2.7.0",
 ]
+# Opt-in: expose the engine over the Model Context Protocol. `authora mcp` needs this.
+mcp = [
+    "mcp>=1.2.0",
+]
 
 [project.scripts]
 authora = "authora.cli.main:app"

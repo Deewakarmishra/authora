@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from authora.agent.context import RequestContext
 from authora.agent.loop import build_auth_scope
 from authora.agent.runner import _load_rules
+from authora.config import get_settings
 from authora.eval.metrics import compute_metrics
 from authora.models.auth import AuthRequest
 from authora.models.enums import CriterionStatus
@@ -62,8 +63,10 @@ def run_eval(session: Session, tenant_slug: str) -> tuple[dict, list[dict]]:
             ap = scope.appeal
             appeal_correct = bool(ap and ap.failed_criterion_idx == denied_idx and ap.citations)
 
-        dec_spec = spec.get("decision") or {}
-        outcome_label = _OUTCOME.get(dec_spec.get("decision")) if dec_spec else None
+        # Realized payer outcome for calibration (explicit is-not-None guard so an
+        # empty decision dict cannot silently read as "no decision").
+        dec_spec = spec.get("decision")
+        outcome_label = _OUTCOME.get(dec_spec.get("decision")) if dec_spec is not None else None
 
         records.append(
             {
@@ -78,6 +81,7 @@ def run_eval(session: Session, tenant_slug: str) -> tuple[dict, list[dict]]:
                 "met_cited": met_cited,
                 "completeness": scope.completeness,
                 "is_denial": is_denial,
+                "is_decided": outcome_label is not None,
                 "appeal_correct": appeal_correct,
                 "outcome_label": outcome_label,
                 "gt_route": gt["route"],
@@ -86,7 +90,7 @@ def run_eval(session: Session, tenant_slug: str) -> tuple[dict, list[dict]]:
             }
         )
 
-    metrics = compute_metrics(records)
+    metrics = compute_metrics(records, calibration_bins=get_settings().calibration_bins)
     run = EvalRun(started_at=_dt.datetime.now(_dt.UTC), dataset_name="synthetic-v1", metrics=metrics)
     session.add(run)
     session.flush()

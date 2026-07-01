@@ -38,18 +38,24 @@ def test_required_slots_count_one_of_group_as_one():
 
 
 @pytest.mark.unit
-def test_predict_bands_track_coverage():
+def test_predict_bands_track_coverage_and_prior():
     full = AuthScope(request_id="r", criteria=[_cited(1), _cited(2)])
-    band, prob = predict_approval(full)
+    band, prob = predict_approval(full, payer_prior=0.8)
     assert band == ApprovalBand.HIGH
-    assert prob > 0.9
+    # Probability is anchored at the payer prior for a complete chart (not ~1.0).
+    assert prob == 0.8
+    # A stingier payer yields a lower approval probability on the same complete chart.
+    _, prob_low = predict_approval(full, payer_prior=0.5)
+    assert prob_low < prob
 
     partial = AuthScope(
         request_id="r",
         criteria=[_cited(1), CriterionEval(idx=2, text="c2", status=CriterionStatus.UNMET)],
     )
-    band2, _ = predict_approval(partial)
+    band2, prob2 = predict_approval(partial, payer_prior=0.8)
     assert band2 == ApprovalBand.MEDIUM
+    # Incomplete coverage lowers the probability below the complete-chart anchor.
+    assert prob2 < prob
 
 
 @pytest.mark.unit

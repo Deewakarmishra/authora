@@ -27,6 +27,7 @@ from authora.criteria import (
 )
 from authora.models.auth import AuthDecision
 from authora.models.enums import ApprovalBand, DecisionAction, PayerDecision, Specialty
+from authora.scoring import DEFAULT_APPROVAL_PRIOR, overturn_probability
 
 
 def _cover_note(scope: AuthScope) -> str:
@@ -66,16 +67,22 @@ def build_auth_scope(ctx: RequestContext) -> tuple[AuthScope, dict]:
         dx_codes=ctx.request.dx_codes or [],
     )
 
+    payer_prior = DEFAULT_APPROVAL_PRIOR
     if policy is not None:
         scope.specialty = Specialty(policy.specialty)
         scope.policy_ref = policy.policy_ref
+        payer_prior = float(getattr(policy, "approval_prior", DEFAULT_APPROVAL_PRIOR))
         criteria = step_decompose(ctx.session, policy)
         evals = step_reflect(step_judge(ctx, criteria))
         scope.criteria = evals
 
     scope.complete = is_complete(scope)
-    scope.confidence = round(policy_conf * compute_confidence(scope.criteria), 2) if scope.criteria else 0.0
-    band, prob = predict_approval(scope)
+    judged = compute_confidence(scope.criteria) if scope.criteria else 0.0
+    scope.policy_confidence = round(policy_conf, 2)
+    scope.judged_fraction = judged
+    scope.payer_prior = round(payer_prior, 2)
+    scope.confidence = round(policy_conf * judged, 2) if scope.criteria else 0.0
+    band, prob = predict_approval(scope, payer_prior=payer_prior, band_high_coverage=ctx.settings.band_high_coverage)
     scope.predicted_band = band if scope.criteria else ApprovalBand.LOW
     scope.predicted_prob = prob if scope.criteria else 0.0
 
@@ -86,8 +93,14 @@ def build_auth_scope(ctx: RequestContext) -> tuple[AuthScope, dict]:
         scope.payer_decision = PayerDecision.DENIED
         denied_idx = decision.denied_criterion_idx
         target = next((c for c in scope.criteria if c.idx == denied_idx), None)
-        # Overturn is likely when the denied criterion is, in fact, met + cited.
-        overturn_likely = bool(target and target.is_met and target.evidence)
+        # Overturn likelihood is a real probability against a tunable threshold —
+        # high only when the denied criterion is met *and* cited (chart contradicts
+        # the denial); the ``appeal_overturn_min`` knob governs when we auto-draft.
+        scope.overturn_prob = overturn_probability(
+            denied_criterion_met=bool(target and target.is_met),
+            denied_criterion_cited=bool(target and target.evidence),
+        )
+        overturn_likely = scope.overturn_prob >= ctx.settings.appeal_overturn_min
         scope.overturn_likely = overturn_likely
         if denied_idx is not None and overturn_likely:
             scope.appeal = draft_appeal(
