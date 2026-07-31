@@ -1,6 +1,6 @@
 # authora
 
-[![CI](https://github.com/acilox/authora/actions/workflows/ci.yml/badge.svg)](https://github.com/acilox/authora/actions/workflows/ci.yml)
+[![CI](https://github.com/Deewakarmishra/authora/actions/workflows/ci.yml/badge.svg)](https://github.com/Deewakarmishra/authora/actions/workflows/ci.yml)
 
 A self-hosted healthcare **prior-authorization packet-assembly agent**. It pulls
 the de-identified chart, retrieves the **governing payer policy**, decomposes it
@@ -343,7 +343,7 @@ target). They skip automatically if Postgres is unreachable.
 ## About this code
 
 Companion demo to the vertical-agent work by
-[acilox](https://github.com/acilox), part of the
+[acilox](https://github.com/Deewakarmishra), part of the
 [Acilox Agent Studio](../demo-studio). Distinct from `healthcare-data-integration`
 (FHIR/HL7v2 plumbing, not the prior-auth decision loop). For paid implementation,
 open an issue.
