@@ -9,7 +9,7 @@ description = "Self-hosted healthcare prior-authorization packet-assembly agent:
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "acilox", email = "hello@acilox.dev" }]
+authors = [{ name = "Deewakar Mishra", email = "acidb062@gmail.com" }]
 keywords = [
     "agent",
     "healthcare",

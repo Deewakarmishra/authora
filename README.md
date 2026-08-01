@@ -14,7 +14,7 @@ human gate. Every record is **Safe Harbor de-identified** on ingest, the audit
 trail is hash-chained, and a backtest harness gates citation precision and the
 uncited-met count at zero-tolerance.
 
-This is the **Authora** demo in the [Acilox Agent Studio](../demo-studio) — one of
+This is the **Authora** demo in the [Agent Studio](../demo-studio) — one of
 five vertical agents built on a single shared spine (ingest → hybrid retrieval →
 agent loop → typed scope contract → policy engine → HITL → audit → eval).
 
@@ -343,7 +343,7 @@ target). They skip automatically if Postgres is unreachable.
 ## About this code
 
 Companion demo to the vertical-agent work by
-[acilox](https://github.com/Deewakarmishra), part of the
-[Acilox Agent Studio](../demo-studio). Distinct from `healthcare-data-integration`
+[deewakar](https://github.com/Deewakarmishra), part of the
+[Agent Studio](../demo-studio). Distinct from `healthcare-data-integration`
 (FHIR/HL7v2 plumbing, not the prior-auth decision loop). For paid implementation,
 open an issue.
